@@ -80,6 +80,7 @@ const BRANCH_COLORS = {
 };
 
 const appEl = document.getElementById('app');
+const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmt = (n) => Math.round(n).toLocaleString('ru-RU');
 const timeStr = (ms) => new Date(ms).toLocaleTimeString('uz-UZ', { hour: '2-digit', minute: '2-digit' });
 
@@ -159,6 +160,11 @@ function renderBoss() {
 
   const totalRevenue = allToday.reduce((s, o) => s + o.total, 0);
 
+  const reports = branches.flatMap(b => (b.reports || [])
+    .filter(r => new Date(r.time).toDateString() === today)
+    .map(r => ({ ...r, branchId: b.id, branchName: b.name }))
+  ).sort((a, b) => b.time - a.time);
+
   const needsBoxes = branches.map(b => {
     const checked = b.needsChecked || {};
     const anyChecked = DEFAULT_NEEDS.some(item => checked[item]);
@@ -178,7 +184,19 @@ function renderBoss() {
       <div class="stat"><div class="l">Bugungi buyurtmalar</div><div class="v">${allToday.length}</div></div>
       <div class="stat"><div class="l">Bugungi tushum</div><div class="v">${fmt(totalRevenue)} so'm</div></div>
     </div>
-    <div class="sectionlabel" style="margin-top:0">Ehtiyoj</div>
+    <div class="sectionlabel" style="margin-top:0">Bugungi hisobotlar</div>
+    ${reports.length === 0 ? `<div style="font-size:12px;color:var(--muted2);padding:8px 0">Bugun hali hisobot kelmadi.</div>` : reports.map(r => {
+      const c = BRANCH_COLORS[r.branchId] || BRANCH_COLORS.b1;
+      return `<div class="feedcard">
+        <div class="feedtop"><span class="badge" style="background:${c.bg};color:${c.text}">${r.branchName}</span><span class="feedtime">${timeStr(r.time)}</span></div>
+        <div class="feedsummary">Buyurtmalar: <b>${r.count}</b></div>
+        <div class="feedtotal">${fmt(r.revenue)} so'm</div>
+        <div style="margin-top:6px">${r.stock.map(m => `<span class="chip">${m.name}: <b>${m.stock}</b></span>`).join('')}</div>
+        <div>${(r.drinks || []).map(d => `<span class="chip">${d.name} sotildi: <b>${d.qty} ta</b> (${fmt(d.sum)} so'm)</span>`).join('')}</div>
+        ${r.note ? `<div class="needextra">${esc(r.note)}</div>` : ''}
+      </div>`;
+    }).join('')}
+    <div class="sectionlabel">Ehtiyoj</div>
     ${needsBoxes}
     <div class="sectionlabel">Zaxira (filiallar bo'yicha)</div>
     ${branches.map(b => `<div class="branchcard"><div class="bname">${b.name}</div>${b.menu.map(m => `<span class="chip">${m.name}: <b>${m.stock}</b></span>`).join('')}</div>`).join('')}
